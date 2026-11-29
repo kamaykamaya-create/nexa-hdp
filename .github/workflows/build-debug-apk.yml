@@ -12,6 +12,24 @@ jobs:
       - name: Ambil kode
         uses: actions/checkout@v4
 
+      - name: Siapkan proyek (otomatis ekstrak zip bila perlu)
+        run: |
+          if [ -f settings.gradle ]; then
+            PROJ=.
+          else
+            ZIP=$(ls *.zip 2>/dev/null | head -n1 || true)
+            if [ -n "$ZIP" ]; then
+              mkdir -p proj
+              unzip -q -o "$ZIP" -d proj
+              PROJ=proj
+            else
+              echo "::error::Proyek tidak ditemukan. Unggah isi NEXA-HDP-APK-Project.zip atau file zip-nya ke root repository."
+              exit 1
+            fi
+          fi
+          echo "PROJ=$PROJ" >> "$GITHUB_ENV"
+          ls -la "$PROJ" "$PROJ/app/src/main" 
+
       - name: Pasang Java 17
         uses: actions/setup-java@v4
         with:
@@ -27,11 +45,12 @@ jobs:
           gradle-version: 8.5
 
       - name: Build APK (debug, langsung bisa dipasang)
+        working-directory: ${{ env.PROJ }}
         run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Unggah APK
         uses: actions/upload-artifact@v4
         with:
           name: NEXA-HDP-APK
-          path: app/build/outputs/apk/debug/*.apk
+          path: ${{ env.PROJ }}/app/build/outputs/apk/debug/*.apk
           
